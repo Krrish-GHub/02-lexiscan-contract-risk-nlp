@@ -5,70 +5,126 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LexiScan — NLP Contract Risk Analyzer</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f1f5f9; --muted: #94a3b8; --high: #ef4444; --med: #f59e0b; --low: #10b981; --accent: #818cf8; }
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
-    .wrap { max-width: 1020px; margin: 0 auto; }
-    h1 { margin: 0 0 4px; font-size: 1.5rem; }
-    .sub { color: var(--muted); margin-bottom: 18px; }
-    textarea { width: 100%; height: 150px; background: #0b1220; color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 0.92rem; line-height: 1.5; }
-    .bar { display: flex; gap: 10px; margin: 12px 0 20px; flex-wrap: wrap; }
-    button { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-    button.primary { background: var(--accent); color: #0f172a; border-color: var(--accent); }
-    .summary { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; flex: 1; min-width: 180px; }
-    .clause { background: var(--card); border-left: 4px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 10px; }
+    :root {
+      color-scheme: dark;
+      --canvas: oklch(0.145 0.008 255);
+      --surface: oklch(0.185 0.010 255);
+      --well: oklch(0.120 0.006 255);
+      --border: oklch(0.295 0.012 255);
+      --border-strong: oklch(0.390 0.014 255);
+      --text: oklch(0.955 0.004 255);
+      --text-muted: oklch(0.735 0.010 255);
+      --accent: oklch(0.650 0.165 255);
+      --accent-ink: oklch(0.980 0.004 255);
+      --high: oklch(0.660 0.190 25);
+      --med: oklch(0.780 0.150 75);
+      --low: oklch(0.720 0.150 155);
+      --ease-press: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { margin: 0; background: var(--canvas); color: var(--text); padding: 1.5rem; line-height: 1.5; }
+    .wrap { max-width: 64rem; margin: 0 auto; }
+    h1 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { color: var(--text-muted); font-size: 0.9375rem; margin: 0.25rem 0 1.25rem; max-width: 65ch; }
+    label { display: block; color: var(--text-muted); font-size: 0.875rem; font-weight: 500; margin-bottom: 0.375rem; }
+    textarea {
+      width: 100%; min-height: 10rem; background: var(--well); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 0.875rem;
+      font-size: 1rem; line-height: 1.55; resize: vertical;
+    }
+    textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .bar { display: flex; gap: 0.625rem; margin: 0.875rem 0 1.25rem; flex-wrap: wrap; }
+    button {
+      min-height: 44px; padding: 0.5rem 0.9375rem; border-radius: 8px; font-size: 1rem; font-weight: 600;
+      background: var(--surface); color: var(--text); border: 1px solid var(--border); cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, transform 160ms var(--ease-press);
+    }
+    button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    @media (hover: hover) and (pointer: fine) {
+      button:hover { border-color: var(--border-strong); background: oklch(0.220 0.012 255); }
+      button.primary:hover { background: color-mix(in srgb, var(--accent), #000 12%); border-color: color-mix(in srgb, var(--accent), #000 12%); }
+    }
+    button:active { transform: scale(0.97); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.875rem; margin-bottom: 1rem; }
+    @media (max-width: 42rem) { .summary { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.125rem; }
+    .metric-label { color: var(--text-muted); font-size: 0.8125rem; font-weight: 500; }
+    .metric-val { font-size: 1.5rem; font-weight: 700; margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+    .clause { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: 10px; padding: 0.875rem 1rem; margin-bottom: 0.625rem; }
     .clause.HIGH { border-left-color: var(--high); }
     .clause.MEDIUM { border-left-color: var(--med); }
     .clause.LOW { border-left-color: var(--low); }
-    .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; margin-right: 8px; }
-    .pill.HIGH { background: rgba(239,68,68,.2); color: var(--high); }
-    .pill.MEDIUM { background: rgba(245,158,11,.2); color: var(--med); }
-    .pill.LOW { background: rgba(16,185,129,.2); color: var(--low); }
-    .drivers { color: var(--muted); font-size: 0.82rem; margin-top: 6px; }
+    .pill { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; margin-right: 0.5rem; }
+    .pill.HIGH { background: oklch(0.240 0.070 25); color: var(--high); }
+    .pill.MEDIUM { background: oklch(0.250 0.055 75); color: var(--med); }
+    .pill.LOW { background: oklch(0.230 0.045 155); color: var(--low); }
+    .drivers { color: var(--text-muted); font-size: 0.8125rem; margin-top: 0.375rem; font-variant-numeric: tabular-nums; }
+    @media (prefers-reduced-motion: reduce) {
+      button { transition: background-color 140ms ease, border-color 140ms ease; }
+      button:active { transform: none; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>LexiScan — AI Contract Clause Risk Analyzer</h1>
-    <div class="sub">TF-IDF Weighted Multinomial Naive Bayes + Log-Odds Risk Token Attribution</div>
+    <p class="sub">TF-IDF weighted Multinomial Naive Bayes with log-odds token risk attribution.</p>
+    <label for="contractText">Contract clauses</label>
     <textarea id="contractText" placeholder="Paste contract clauses here..."></textarea>
     <div class="bar">
       <button class="primary" onclick="analyze()">Analyze Contract</button>
       <button onclick="loadSample('saas_msa')">Load Risky SaaS MSA</button>
       <button onclick="loadSample('mutual_nda')">Load Balanced NDA</button>
     </div>
+    <div id="status" class="metric-label" style="min-height:1.25rem;margin-bottom:0.75rem;" aria-live="polite"></div>
     <div class="summary" id="summary"></div>
     <div id="clauses"></div>
   </div>
   <script>
     let samples = {};
     async function init() {
-      const res = await fetch('/api/samples');
-      samples = await res.json();
-      loadSample('saas_msa');
+      try {
+        const res = await fetch('/api/samples');
+        samples = await res.json();
+        loadSample('saas_msa');
+      } catch (err) {
+        document.getElementById('status').textContent = 'Error loading sample contracts.';
+      }
     }
     function loadSample(key) {
       document.getElementById('contractText').value = samples[key] || '';
       analyze();
     }
     async function analyze() {
-      const text = document.getElementById('contractText').value;
-      const res = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ text })
-      });
-      const d = await res.json();
-      document.getElementById('summary').innerHTML = `
-        <div class="card"><div style="color:#94a3b8;font-size:.8rem">OVERALL RISK</div><div style="font-size:1.5rem;font-weight:700;margin-top:4px">${d.overall_risk}</div></div>
-        <div class="card"><div style="color:#94a3b8;font-size:.8rem">RISK INDEX</div><div style="font-size:1.5rem;font-weight:700;margin-top:4px">${d.overall_score} / 100</div></div>
-        <div class="card"><div style="color:#94a3b8;font-size:.8rem">CLAUSES SCANNED</div><div style="font-size:1.5rem;font-weight:700;margin-top:4px">${d.clause_count || 0}</div></div>`;
-      document.getElementById('clauses').innerHTML = (d.clauses || []).map(c => `
-        <div class="clause ${c.risk_level}">
-          <div><span class="pill ${c.risk_level}">${c.risk_level}</span> <span>${c.clause}</span></div>
-          <div class="drivers">Risk drivers: ${c.risk_drivers.length ? c.risk_drivers.join(', ') : 'none detected'} · Confidence: ${(c.probabilities[c.risk_level]*100).toFixed(1)}%</div>
-        </div>`).join('');
+      const text = document.getElementById('contractText').value.trim();
+      const status = document.getElementById('status');
+      if (!text) {
+        document.getElementById('summary').innerHTML = '';
+        document.getElementById('clauses').innerHTML = '<div class="card">Enter one or more contract clauses above to scan for risk.</div>';
+        status.textContent = 'Waiting for contract text.';
+        return;
+      }
+      try {
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
+        });
+        const d = await res.json();
+        status.textContent = `Scanned ${d.clause_count || 0} clauses — overall risk ${d.overall_risk}.`;
+        document.getElementById('summary').innerHTML = `
+          <div class="card"><div class="metric-label">Overall Risk</div><div class="metric-val">${d.overall_risk}</div></div>
+          <div class="card"><div class="metric-label">Risk Index</div><div class="metric-val">${d.overall_score} / 100</div></div>
+          <div class="card"><div class="metric-label">Clauses Scanned</div><div class="metric-val">${d.clause_count || 0}</div></div>`;
+        document.getElementById('clauses').innerHTML = (d.clauses || []).map(c => `
+          <div class="clause ${c.risk_level}">
+            <div><span class="pill ${c.risk_level}">${c.risk_level}</span> <span>${c.clause}</span></div>
+            <div class="drivers">Risk drivers: ${c.risk_drivers.length ? c.risk_drivers.join(', ') : 'none detected'} · Confidence: ${(c.probabilities[c.risk_level]*100).toFixed(1)}%</div>
+          </div>`).join('');
+      } catch (err) {
+        status.textContent = 'Error analyzing contract.';
+      }
     }
     init();
   </script>
