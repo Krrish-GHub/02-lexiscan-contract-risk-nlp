@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LexiScan — NLP Contract Risk Analyzer</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f1f5f9; --muted: #94a3b8; --high: #ef4444; --med: #f59e0b; --low: #10b981; --accent: #818cf8; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; }
+    .sub { color: var(--muted); margin-bottom: 18px; }
+    textarea { width: 100%; height: 150px; background: #0b1220; color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 0.92rem; line-height: 1.5; }
+    .bar { display: flex; gap: 10px; margin: 12px 0 20px; flex-wrap: wrap; }
+    button { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+    .summary { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; flex: 1; min-width: 180px; }
+    .clause { background: var(--card); border-left: 4px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-bottom: 10px; }
+    .clause.HIGH { border-left-color: var(--high); }
+    .clause.MEDIUM { border-left-color: var(--med); }
+    .clause.LOW { border-left-color: var(--low); }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; margin-right: 8px; }
+    .pill.HIGH { background: rgba(239,68,68,.2); color: var(--high); }
+    .pill.MEDIUM { background: rgba(245,158,11,.2); color: var(--med); }
+    .pill.LOW { background: rgba(16,185,129,.2); color: var(--low); }
+    .drivers { color: var(--muted); font-size: 0.82rem; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>LexiScan — AI Contract Clause Risk Analyzer</h1>
+    <div class="sub">TF-IDF Weighted Multinomial Naive Bayes + Log-Odds Risk Token Attribution</div>
+    <textarea id="contractText" placeholder="Paste contract clauses here..."></textarea>
+    <div class="bar">
+      <button class="primary" onclick="analyze()">Analyze Contract</button>
+      <button onclick="loadSample('saas_msa')">Load Risky SaaS MSA</button>
+      <button onclick="loadSample('mutual_nda')">Load Balanced NDA</button>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div id="clauses"></div>
+  </div>
+  <script>
+    let samples = {};
+    async function init() {
+      const res = await fetch('/api/samples');
+      samples = await res.json();
+      loadSample('saas_msa');
+    }
+    function loadSample(key) {
+      document.getElementById('contractText').value = samples[key] || '';
+      analyze();
+    }
+    async function analyze() {
+      const text = document.getElementById('contractText').value;
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ text })
+      });
+      const d = await res.json();
+      document.getElementById('summary').innerHTML = `
+        <div class="card"><div style="color:#94a3b8;font-size:.8rem">OVERALL RISK</div><div style="font-size:1.5rem;font-weight:700;margin-top:4px">${d.overall_risk}</div></div>
+        <div class="card"><div style="color:#94a3b8;font-size:.8rem">RISK INDEX</div><div style="font-size:1.5rem;font-weight:700;margin-top:4px">${d.overall_score} / 100</div></div>
+        <div class="card"><div style="color:#94a3b8;font-size:.8rem">CLAUSES SCANNED</div><div style="font-size:1.5rem;font-weight:700;margin-top:4px">${d.clause_count || 0}</div></div>`;
+      document.getElementById('clauses').innerHTML = (d.clauses || []).map(c => `
+        <div class="clause ${c.risk_level}">
+          <div><span class="pill ${c.risk_level}">${c.risk_level}</span> <span>${c.clause}</span></div>
+          <div class="drivers">Risk drivers: ${c.risk_drivers.length ? c.risk_drivers.join(', ') : 'none detected'} · Confidence: ${(c.probabilities[c.risk_level]*100).toFixed(1)}%</div>
+        </div>`).join('');
+    }
+    init();
+  </script>
+</body>
+</html>
